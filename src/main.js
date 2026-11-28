@@ -351,13 +351,13 @@ async function boot() {
     if (!fin) endLiveClip();
   }
   function dropShared() { if (S.replay) endReplay(); audio.chimeStop(); rec.reset(); }
-  function endReplay(natural) {
+  function endReplay(natural, quiet = false) {
     if (!S.replay) return;
     const fin = clipStop(natural); clip.dropCard(); clip.dim(false); S.replayHold = false; document.body.classList.remove('hold');
     S.replay = false; rec.stop(); document.body.classList.remove('replay'); tagEl.hidden = true;
     if (post && post.setCCTV) post.setCCTV(false);      // the player's own VHS setting is back as it was
     props.torchOn = torchLive; audio.sim = sim; if (audio.mic) audio.mic(false, false); audio.hiss(0);
-    if (!eatKey && !S.clipLive) try { document.getElementById('xAgain').focus({ preventScroll: true }); } catch {}      // after the keyup when a key ended it
+    if (!quiet && !eatKey && !S.clipLive && S.dead) try { document.getElementById('xAgain').focus({ preventScroll: true }); } catch {}      // after the keyup when a key ended it
     if (S.clipLive && !fin) endLiveClip(!S.noRelock);      // closeout
   }
   window.addEventListener('keydown', (e) => {
@@ -547,6 +547,7 @@ async function boot() {
     whistle() { const o = camera.position; S.noises.push({ x: o.x, y: o.y, z: o.z, loud: 0.9, kind: 'whistle', you: true }); ui.whistle(); },
     /** After a death: back on your feet, out of its reach. Uses the sim's respawn if it has one. */
     respawn() {
+      if (S.replay) endReplay(false, true);
       // a new life (victim.js): whole, at a start point well away from the animal, which keeps everything it knows of you
       const V = arena.victim('you'), pk = SPOTS && SPOTS.respawn && pickRespawn(terrain, SPOTS.respawn, sim.x, sim.z, sim.head.pos.y), far = !pk && OPEN && Math.hypot(sim.x - OPEN.x, sim.z - OPEN.z) > 40, { x, z } = pk ? arena.respawn('you', pk.x, pk.z) : far ? arena.respawn('you', OPEN.x, OPEN.z) : arena.respawn('you');      // the farthest respawn spot 40 m or more from it, unseen first; else the old rule
       if (S.footSince != null) countRun();
@@ -707,6 +708,8 @@ async function boot() {
   // Settings, the sandbox drawer and the hash stay; the run count goes up on the next step out, as after a load (setMode). Every field
   // play adds to S is dropped (KEEP is S as boot left it). test/restart.py checks the result against a fresh load.
   function startOver() {
+    if (S.replay) endReplay(false, true);
+    audio.chimeStop(); clip.dropCard(); clip.dim(false);
     gaitEnd(); if (crashRun) { crashRun = null; setMind(true); }
     releasePointer(); releaseTouch(); drag = null; touches.clear(); pinch = null; setCrouch(false); setMode('observe');
     SEED = pickSeed(); newScenario(); mind.ov = OV; if ($('temper').value) mind.setTemper($('temper').value); herd.disabled = LOT_ON || !$('herdOn').checked;
@@ -720,7 +723,7 @@ async function boot() {
     if (desk) desk.noSignal(); gateWarm = 0; if (post && post.setCCTV) post.setCCTV(false);
     world.resetWeather(); audio.restart();
     ui.restart({ sim, mind, SEED }); tel.restart({ sim, mind, SEED });
-    document.body.classList.remove('started', 'paused');
+    document.body.classList.remove('started', 'paused', 'dead', 'replay', 'hold');
     try { document.activeElement.blur(); } catch {}
   }
   // look speed (the pause card's setting) and the lens: zoomed in, the same hand movement turns you less
@@ -1378,7 +1381,7 @@ async function boot() {
     for (let i = 0; i < bv.length; i++) bv[i] = pv[i] + (cv[i] - pv[i]) * a;
     for (let i = 0; i < blend.s.length; i++) blend.s[i] = prev.s[i] + (sim.pose.s[i] - prev.s[i]) * a;
     // the tape: the pose as drawn, with the player's body and the head (while the death cam plays, the tape is shown instead)
-    if (S.replay && !S.dead && !S.clipLive && !S.replayHold) endReplay();
+    if (S.replay && !S.dead && !S.clipLive) endReplay();
     {      // (keeps appending the tail after the death while the replay already plays)
       if (S.watching) {}      // a shared tape is in the recorder: nothing of this game is taped over it
       else if (S.mode === 'foot' && S.started) {
